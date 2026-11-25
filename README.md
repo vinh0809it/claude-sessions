@@ -10,14 +10,14 @@ A zero-dependency terminal UI for browsing, previewing, resuming, renaming, movi
 - **Auto-discovers** all `~/.claude*` config directories and `$CLAUDE_CONFIG_DIR` — multiple Claude Code profiles just work
 - **Live search** across session titles, first messages and project paths (`/`), or inside the conversations themselves (`f`)
 - **Tags** — name sessions like `keycloak/fix-login` and the prefixes become tags in a panel above the list (or a side column); pick one to filter
-- **Preview** — press `p` to see the last few messages and the token usage of the selected session (counted once per reply, subagents included)
+- **Tokens and cost** — a TOKENS column for every session, and in the preview (`p`) the breakdown (input, cache, output) with an estimate at API prices (counted once per reply, subagents included)
 - **Pin and fork** — `*` keeps a session on top; `F` resumes it as a new session, leaving the original untouched
 - **Resume anywhere** — `Enter` opens a new tab in kitty, WezTerm, tmux, iTerm2, Terminal.app, Ptyxis, GNOME Terminal or Windows Terminal, and otherwise resumes right in the current terminal (you return to the list when Claude exits). `o` always resumes in place
 - **Rename** — press `r`; writes the same record `/rename` does
 - **Move** sessions to another profile, an existing folder, or a typed path
 - **Delete safely** — sessions go to a trash folder; mark several with `Space` to delete in bulk; `u` undoes the last delete, `t` opens the trash to restore, permanently delete one, or delete all; `--empty-trash` frees the space
 - **Live** — new and updated sessions show up on their own while the list is open
-- **Sort** by date, size or name — find the huge sessions eating your disk
+- **Sort** by date, size, name or tokens — find the huge sessions eating your disk or your quota
 - Zero runtime dependencies — pure Node.js stdlib
 
 ## Install
@@ -48,7 +48,7 @@ claude-sessions -o keycloak/revoke # Resume the matching session directly (title
 claude-sessions --json             # JSON output
 claude-sessions -d ~/.claude-work  # Scan a specific config dir
 claude-sessions --empty-trash      # Permanently remove deleted sessions
-claude-sessions --no-cache         # Ignore the metadata cache
+claude-sessions --no-cache         # Ignore the cache (titles, token counts)
 ```
 
 Tip: `alias ccs=claude-sessions`
@@ -70,7 +70,7 @@ Tip: `alias ccs=claude-sessions`
 | `*` | Pin / unpin (pinned sessions stay at the top of their profile) |
 | `p` | Toggle preview: token usage, the matches of an `f` search, recent messages |
 | `r` | Rename session |
-| `s` | Cycle sort: date / size / name |
+| `s` | Cycle sort: date / size / name / tokens |
 | `Space` | Mark session for bulk delete |
 | `n` | New session (choose profile + folder) |
 | `m` | Move session to another profile / folder |
@@ -92,7 +92,7 @@ Press `,` to change settings; they're saved right away to `~/.config/claude-sess
 | Open sessions in | `auto` (new tab when supported), `here`, or a terminal name | `CLAUDE_SESSIONS_TERMINAL` |
 | Mouse | on / off | `CLAUDE_SESSIONS_MOUSE=0` |
 | Tags layout | `top` (a panel above the list, wraps) / `side` (a column on the left, wide screens) | |
-| Sort on start | date / size / name | |
+| Sort on start | date / size / name / tokens | |
 | Preview on start | on / off | |
 | Custom open command | a command with `%cmd%` `%title%` `%project%` | `CLAUDE_SESSIONS_OPEN_CMD` |
 
@@ -160,6 +160,10 @@ Claude Code stores sessions in `~/.claude*/projects/<encoded-path>/<uuid>.jsonl`
 
 Only the first and last 256 KB of each file are read. Results are cached in `~/.cache/claude-sessions/index.json` (or `$XDG_CACHE_HOME`), keyed by file size and mtime.
 
+Token counts need the whole file, so they're counted in the background after the list appears (a few seconds for a GB of history) and cached in `tokens.json` next to it, until the session or one of its subagent transcripts changes.
+
+**About the cost estimate:** it's what the tokens would cost at Anthropic's API list prices (input, 5-minute and 1-hour cache writes, cache reads, output, fast mode), from the model recorded on each reply. On a Pro or Max plan you aren't billed per token, so read it as a measure of how heavy a session is. Prices live in `lib/pricing.js`; replies from models it doesn't know are shown as "unpriced".
+
 Deleted sessions are moved to `<config dir>/.claude-sessions-trash/`. Restore or permanently delete them from the trash screen (`t`), or run `claude-sessions --empty-trash`.
 
 > **Renaming a session that is open in Claude Code:** Claude keeps re-writing its own title, so rename it from inside that session with `/rename` instead.
@@ -183,6 +187,9 @@ lib/
   cli.js                 argument handling, --list / --json output
   config.js              usage text, flags, config dir discovery
   sessions.js            reading session files, metadata cache, scanning
+  stats.js               token counts of a session, counted and cached in the background
+  pricing.js             API prices per model, cost of a reply
+  cache.js               the on-disk caches
   operations.js          move, rename, delete to trash, empty trash
   launch.js              terminal detection, opening sessions
   paths.js               folder-name encoding, path completion

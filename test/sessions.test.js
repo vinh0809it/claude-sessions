@@ -173,6 +173,13 @@ describe('sortSessions', () => {
     assert.deepEqual(sortSessions(list, 'name').map(s => s.title), ['a', 'b', 'c']);
     assert.deepEqual(sortSessions(list, 'date').map(s => s.title), ['b', 'a', 'c']);
   });
+
+  test('by tokens, most first; sessions not counted yet go last, newest first', () => {
+    const more = [...list, mk('.claude-a', 'd', 1, 4)];
+    const tokens = { a: 10, b: 50 };
+    const sorted = sortSessions(more, 'tokens', () => false, s => tokens[s.title] ?? -1);
+    assert.deepEqual(sorted.map(s => s.title), ['b', 'a', 'd', 'c']);
+  });
 });
 
 describe('listProjectFolders', () => {

@@ -98,6 +98,17 @@ describe('App', () => {
     assert.equal(a.searchField.text, 'bar');
   });
 
+  test('sorted by tokens, the list re-sorts as counts come in', () => {
+    const a = app(3);
+    a.sort = 'tokens'; a.rebuild();
+    const counted = (i, output) => a.tokens.known.set(`/c/id${i}.jsonl`, { sig: 'x', stats:
+      { input: 0, cacheWrite: 0, cacheRead: 0, output, replies: 1, cost: 0, unpriced: 0, models: [] } });
+    counted(2, 500); counted(1, 100);
+    a._onTokens();
+    assert.deepEqual(a.sessions.map(s => s.title), ['s2', 's1', 's0']);
+    assert.match(a.view._sessionRow(a.sessions[0], false, 100), /500/);
+  });
+
   test('a burst of characters with Enter inside is taken as a paste', () => {
     assert.deepEqual(asPaste(['f', 'o', 'o', '\r', 'd', 'y']), [`${PASTE}foo\rdy`]);
     assert.deepEqual(asPaste(['j', 'j', 'j', '\r']), ['j', 'j', 'j', '\r']); // keys, then Enter

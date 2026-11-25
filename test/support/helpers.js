@@ -5,7 +5,7 @@ const os   = require('os');
 const path = require('path');
 
 // Never read or write the real ~/.cache from tests.
-require('../../lib/sessions').cache.enabled = false;
+require('../../lib/cache').options.enabled = false;
 
 /** A fresh temp dir with the given subdirectories. */
 function makeTmp(subdirs = []) {

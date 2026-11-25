@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0
+
+### Added
+- **TOKENS column**: total tokens of every session (input, cache writes and reads, output; subagents included). Counted in the background after the list appears and cached in `~/.cache/claude-sessions/tokens.json`, recounted only when a session changes. Hidden on screens narrower than 70 columns.
+- **Sort by tokens** (`s` cycles date / size / name / tokens; also a choice for "Sort on start"). Sessions not counted yet go last; the header shows how many are left.
+- **Cost estimate** in the preview: what the session would cost at API list prices, per model, with 5-minute/1-hour cache writes and fast mode priced separately.
+
 ## 0.7.0
 
 A robustness release, after an audit of the whole code base.
