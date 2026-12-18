@@ -109,6 +109,54 @@ describe('App', () => {
     assert.match(a.view._sessionRow(a.sessions[0], false, 100), /500/);
   });
 
+  test('a running session: delete, move and rename refuse; Enter asks twice', () => {
+    const a = app(3);
+    a.running = new Map([['id0', { pid: 42, status: 'busy' }]]);
+    a._open = (plan) => { a.opened = plan; };
+    a.handleKey('d');
+    assert.equal(a.mode, null);
+    assert.match(a.statusMsg, /pid 42/);
+    a.handleKey('m');
+    assert.equal(a.mode, null);
+    a.handleKey('r');
+    assert.equal(a.mode, null);
+    a.handleKey('\r');
+    assert.equal(a.opened, undefined);
+    a.handleKey('\r');
+    assert.equal(a.opened.args[1], 'id0');
+    // Marked with others, the running one is kept out of a delete.
+    a.handleKey(' '); a.handleKey(' ');
+    a.handleKey('d');
+    assert.equal(a.mode, 'delete');
+    assert.deepEqual(a._deleteTargets().map(s => s.sessionId), ['id1']);
+    assert.match(a._footerText(100), /1 open in claude, kept/);
+  });
+
+  test('the "running" tag lists the sessions open in claude', () => {
+    const { RUNNING_TAG } = require('../lib/tui/app');
+    const a = app(3);
+    assert.ok(!a.hasTags);
+    a.running = new Map([['id1', { pid: 7, status: 'busy' }]]);
+    a.rebuild();
+    assert.ok(a.hasTags);
+    assert.deepEqual(a.tags[0], { name: RUNNING_TAG, label: `${require('../lib/ansi').G.live} running`, count: 1 });
+    a._selectTag(RUNNING_TAG);
+    assert.deepEqual(a.sessions.map(s => s.sessionId), ['id1']);
+    a.running = new Map(); a.rebuild(); // it quit: the filter stays, now empty
+    assert.equal(a.sessions.length, 0);
+  });
+
+  test('S shows the stats screen; another key closes it', () => {
+    const a = app(3);
+    a.handleKey('S');
+    assert.equal(a.mode, 'stats');
+    const out = [];
+    a.screen.render(out, 100, 30);
+    assert.match(out.join(''), /Token usage/);
+    a.handleKey('x');
+    assert.equal(a.mode, null);
+  });
+
   test('a burst of characters with Enter inside is taken as a paste', () => {
     assert.deepEqual(asPaste(['f', 'o', 'o', '\r', 'd', 'y']), [`${PASTE}foo\rdy`]);
     assert.deepEqual(asPaste(['j', 'j', 'j', '\r']), ['j', 'j', 'j', '\r']); // keys, then Enter

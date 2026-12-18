@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { makeTmp, rmTmp, writeJsonl } = require('./support/helpers');
-const { detectTerminal, configDirEnv, findClaude, resolveProjectPath, wtArgs, tabCommand, runOpenCommand } = require('../lib/launch');
+const { detectTerminal, explainTerminal, launchInTab, configDirEnv, findClaude, resolveProjectPath, wtArgs, tabCommand, runOpenCommand } = require('../lib/launch');
 const { encodePathToDir } = require('../lib/paths');
 
 describe('resolveProjectPath', () => {
@@ -53,6 +53,27 @@ describe('resolveProjectPath', () => {
     writeJsonl(path.join(dir, 'x.jsonl'), [{ cwd: elsewhere }]);
 
     assert.equal(resolveProjectPath({ jsonlPath: path.join(dir, 'x.jsonl') }), null);
+  });
+});
+
+describe('explainTerminal', () => {
+  test('says why sessions run here', () => {
+    assert.match(explainTerminal({ TERM_PROGRAM: 'vscode' }, 'linux').reason, /TERM_PROGRAM=vscode/);
+    assert.match(explainTerminal({ TERM: 'xterm-256color', TERMINATOR_UUID: 'x' }, 'linux').reason, /Terminator/);
+    assert.match(explainTerminal({ TERM: 'xterm-256color', VTE_VERSION: '8000' }, 'linux').reason, /VTE/);
+    assert.equal(explainTerminal({ CLAUDE_SESSIONS_TERMINAL: 'tmux' }).reason, 'set by CLAUDE_SESSIONS_TERMINAL');
+  });
+
+  test('launchInTab passes the reason on, but not for a "here" chosen in Settings', () => {
+    const plan = { cwd: '/', args: [], configDirPath: '/c', title: 't' };
+    const old = process.env.CLAUDE_SESSIONS_TERMINAL;
+    process.env.CLAUDE_SESSIONS_TERMINAL = 'here';
+    try {
+      assert.deepEqual(launchInTab(plan), { here: true, reason: 'set by CLAUDE_SESSIONS_TERMINAL' });
+      assert.deepEqual(launchInTab(plan, { terminal: 'here' }), { here: true, reason: null });
+    } finally {
+      if (old === undefined) delete process.env.CLAUDE_SESSIONS_TERMINAL; else process.env.CLAUDE_SESSIONS_TERMINAL = old;
+    }
   });
 });
 

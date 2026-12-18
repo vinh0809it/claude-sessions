@@ -8,9 +8,12 @@ A zero-dependency terminal UI for browsing, previewing, resuming, renaming, movi
 
 - **Fast** — reads only the head and tail of each session file and caches the result, so even multi-GB histories load in well under a second
 - **Auto-discovers** all `~/.claude*` config directories and `$CLAUDE_CONFIG_DIR` — multiple Claude Code profiles just work
-- **Live search** across session titles, first messages and project paths (`/`), or inside the conversations themselves (`f`)
+- **Live search** across session titles, first messages, project paths, git branches and pull requests (`/`, e.g. `feat/login` or `#123`), or inside the conversations themselves (`f`)
 - **Tags** — name sessions like `keycloak/fix-login` and the prefixes become tags in a panel above the list (or a side column); pick one to filter
 - **Tokens and cost** — a TOKENS column for every session, and in the preview (`p`) the breakdown (input, cache, output) with an estimate at API prices (counted once per reply, subagents included)
+- **Stats** — `S` (or `--stats`) sums tokens and estimated cost by period, month, profile and folder, and lists the heaviest sessions
+- **Running sessions** — sessions open in a `claude` right now are marked `▶` (yellow while Claude works, green while it waits for you), and the `▶ running` tag lists just those; delete, move and rename wait until it quits, and opening one asks twice (two processes writing one session mix up its history)
+- **Export** — `e` writes a session as Markdown (what you and Claude wrote, one line per tool call); `--export <query>` prints it
 - **Pin and fork** — `*` keeps a session on top; `F` resumes it as a new session, leaving the original untouched
 - **Resume anywhere** — `Enter` opens a new tab in kitty, WezTerm, tmux, iTerm2, Terminal.app, Ptyxis, GNOME Terminal or Windows Terminal, and otherwise resumes right in the current terminal (you return to the list when Claude exits). `o` always resumes in place
 - **Rename** — press `r`; writes the same record `/rename` does
@@ -35,6 +38,7 @@ Requires **Node.js 18+**. The native Claude Code installer doesn't install Node,
 Troubleshooting:
 - **Windows PowerShell: "running scripts is disabled on this system"** — run it from `cmd`, or use `npx.cmd -y @vinh0809it/claude-sessions`.
 - **Git Bash (mintty): only a plain list shows** — mintty without ConPTY isn't a real console; run `winpty claude-sessions`, or use Windows Terminal.
+- **Sessions open in the list instead of a new tab** — run `claude-sessions --doctor` in that terminal; see [Opening sessions](#opening-sessions).
 - **Linux: `EACCES` on `npm install -g`** — use `npx` instead, or [set npm up to install globally without sudo](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally).
 
 ## Usage
@@ -46,6 +50,9 @@ claude-sessions --named-only       # Only show /rename'd sessions
 claude-sessions --list             # Plain list (pipe-friendly)
 claude-sessions -o keycloak/revoke # Resume the matching session directly (title, id or its first 8+ characters)
 claude-sessions --json             # JSON output
+claude-sessions --stats            # Tokens and estimated cost by period, month, profile, folder, session
+claude-sessions --export api/fix > fix.md  # A session as Markdown
+claude-sessions --doctor           # Why sessions open where they do: terminal, tab command, claude, profiles
 claude-sessions -d ~/.claude-work  # Scan a specific config dir
 claude-sessions --empty-trash      # Permanently remove deleted sessions
 claude-sessions --no-cache         # Ignore the cache (titles, token counts)
@@ -60,7 +67,7 @@ Tip: `alias ccs=claude-sessions`
 | `↑` `↓` / `j` `k` | Navigate |
 | `PgUp` `PgDn` | Page up / down |
 | `g` / `G` | Jump to top / bottom |
-| `/` | Search by title, first message or folder. While typing: `↑↓` select, `Enter` open, `Tab` keep the filter and go back to the list |
+| `/` | Search by title, first message, folder, git branch or pull request (URL, `#123`, `owner/repo#123`). While typing: `↑↓` select, `Enter` open, `Tab` keep the filter and go back to the list |
 | `f` | Find text in what you and Claude wrote (not tool output): a popup with the query and progress while the list behind filters; `Enter` closes it and shows the matches in the preview, `Esc` cancels |
 | `←` `→` / `h` `l` | Choose a tag (the title prefix before `/`); the list filters as you go. With the `side` tags layout: `←` / `Tab` goes to the Tags column, `↑` `↓` choose, `→` / `Enter` back |
 | `Esc` | Clear search, tag and marks |
@@ -68,8 +75,10 @@ Tip: `alias ccs=claude-sessions`
 | `o` | Open session in this terminal |
 | `F` | Fork: resume into a new session, leaving the original as it is |
 | `*` | Pin / unpin (pinned sessions stay at the top of their profile) |
-| `p` | Toggle preview: token usage, the matches of an `f` search, recent messages |
+| `p` | Toggle preview: git branch and pull requests, token usage, whether it's running, the matches of an `f` search, recent messages |
 | `r` | Rename session |
+| `e` | Export session to Markdown (asks for the file path) |
+| `S` | Stats: tokens and estimated cost by period, month, profile, folder, session |
 | `s` | Cycle sort: date / size / name / tokens |
 | `Space` | Mark session for bulk delete |
 | `n` | New session (choose profile + folder) |
@@ -126,7 +135,9 @@ Sessions are grouped by profile in the UI. Press `m` to move a session to a diff
 | **Windows Terminal** | ✅ new tab | Via `wt new-tab` (native Windows; in WSL it resumes in place) |
 | Anything else | ✅ same terminal | Ghostty, Konsole, VS Code, GNU screen, zellij, … (or set a custom open command) |
 
-If a new tab can't be opened (e.g. kitty without `allow_remote_control`, or macOS automation permission denied), the session opens in the current terminal instead.
+If a new tab can't be opened (e.g. kitty without `allow_remote_control`, or macOS automation permission denied), the session opens in the current terminal instead, and the footer says why when you're back.
+
+**Sessions open in the list instead of a new tab?** Run `claude-sessions --doctor` from that terminal. It shows the terminal it detected and why, whether the tab command is installed, and kitty's remote control. Then pick the terminal in Settings (`,`) or set a custom open command.
 
 Choose `here` in Settings (or set `CLAUDE_SESSIONS_TERMINAL=here`) to always resume in place.
 
@@ -189,6 +200,10 @@ lib/
   sessions.js            reading session files, metadata cache, scanning
   stats.js               token counts of a session, counted and cached in the background
   pricing.js             API prices per model, cost of a reply
+  summary.js             token usage summed by period, month, profile, folder
+  running.js             sessions a claude process has open right now
+  export.js              a session as Markdown
+  doctor.js              --doctor report
   cache.js               the on-disk caches
   operations.js          move, rename, delete to trash, empty trash
   launch.js              terminal detection, opening sessions

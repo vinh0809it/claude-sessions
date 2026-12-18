@@ -252,3 +252,22 @@ describe('findSessions', () => {
     assert.deepEqual(findSessions(list, '  '), []);
   });
 });
+
+describe('git branch and pull requests', () => {
+  const { readSession, matchesGitRef } = require('../lib/sessions');
+  test('the latest branch and every linked PR, also from the tail of a big file', () => {
+    const root = makeTmp([]);
+    try {
+      const f = path.join(root, 's.jsonl');
+      const pr = n => ({ type: 'pr-link', prNumber: n, prUrl: `https://github.com/o/r/pull/${n}`, prRepository: 'o/r' });
+      const filler = Array.from({ length: 3000 }, (_, i) => ({ type: 'user', gitBranch: 'main', message: { content: 'x'.repeat(200) + i } }));
+      writeJsonl(f, [pr(1), ...filler, pr(2), pr(2), { type: 'assistant', gitBranch: 'feat/x', message: { content: [] } }]);
+      const meta = readSession(f);
+      assert.equal(meta.branch, 'feat/x');
+      assert.deepEqual(meta.prs.map(p => p.number), [1, 2]);
+      const s = { branch: meta.branch, prs: meta.prs };
+      for (const q of ['feat/x', '#2', 'o/r#1', 'pull/2']) assert.ok(matchesGitRef(s, q), q);
+      assert.ok(!matchesGitRef(s, '#3'));
+    } finally { rmTmp(root); }
+  });
+});

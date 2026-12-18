@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0
+
+### Added
+- **Git branch and pull requests**: the preview shows the session's branch and the PRs it linked; `/` finds sessions by branch, PR URL, `#123` or `owner/repo#123`. PRs linked mid-session are picked up by the background token count, which reads the whole file anyway. `--json` includes `branch` and `prs`.
+- **`--doctor`**: why sessions open where they do. Shows the terminal detected and the variable that decided it, whether its tab command is installed, kitty's remote control, the `claude` binary, profiles, running sessions, and the relevant environment.
+- **Opening in the list now says why**: when no new tab can be opened (a terminal without tab support, or a detected one whose command isn't installed), the footer names the reason and points to Settings and `--doctor`, instead of silently running the session in place.
+- **Running sessions** are marked `▶`: yellow while Claude works, green while it's idle and waiting for you (from Claude Code's own `sessions/<pid>.json`, with the process checked). A `▶ running` entry in the Tags panel filters to them; the preview names the pid and status. Delete, move and rename refuse them: a running claude would keep writing to the old file or put its own title back. Bulk deletes skip them. `Enter`/`o` on one asks for a second press, and `-o` warns.
+- **Stats screen** (`S`) and **`--stats`**: tokens and estimated cost today, last 7 and 30 days, all time, by month, profile, folder, and the 10 heaviest sessions. Usage is dated by each reply, so a long session counts in the months it ran.
+- **Export to Markdown**: `e` writes the selected session to a file (path asked, never overwrites); `--export <query>` prints it. Your messages and Claude's, one line per tool call; tool results, thinking and subagents left out.
+
 ## 0.8.0
 
 ### Added

@@ -13,6 +13,9 @@ describe('parseArgs', () => {
   test('flags', () => {
     const o = parseArgs(['--empty-trash', '--no-cache', '--named-only']);
     assert.ok(o.emptyTrash && o.noCache && o.namedOnly);
+    const p = parseArgs(['--doctor', '--stats', '--export', 'api fix']);
+    assert.ok(p.doctor && p.stats);
+    assert.equal(p.export, 'api fix');
   });
 });
 
